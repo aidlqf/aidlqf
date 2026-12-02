@@ -39,7 +39,7 @@ https://aidlqf.github.io/aidlqf/multiX_Polynomial%20Regression_v2.html
 
 https://aidlqf.github.io/aidlqf/lecture9_L1_2_detail_steps_1stdraft.html
 
-https://aidlqf.github.io/aidlqf/aws_information_2nd.html 
+https://aidlqf.github.io/aidlqf/aws_information_2nd.html
 
 <!--
 **aidlqf/aidlqf** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.
