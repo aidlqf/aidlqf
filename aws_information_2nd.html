@@ -1,0 +1,2330 @@
+<!DOCTYPE html><html lang="en"><head><meta name="x-poe-datastore-behavior" content="local_only"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://d3js.org https://threejs.org https://cdn.plot.ly https://stackpath.bootstrapcdn.com https://maps.googleapis.com https://cdn.tailwindcss.com https://ajax.googleapis.com https://kit.fontawesome.com https://cdn.datatables.net https://maxcdn.bootstrapcdn.com https://code.highcharts.com https://tako-static-assets-production.s3.amazonaws.com https://www.youtube.com https://fonts.googleapis.com https://fonts.gstatic.com https://pfst.cf2.poecdn.net https://puc.poecdn.net https://i.imgur.com https://wikimedia.org https://*.icons8.com https://*.giphy.com https://picsum.photos https://images.unsplash.com; frame-src 'self' https://www.youtube.com https://trytako.com; child-src 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests; block-all-mixed-content;">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>AWS Docker: Scale Up vs Scale Out</title>
+
+  <style>
+    :root {
+      --background: #f4f7fc;
+      --card: #ffffff;
+      --text: #17233b;
+      --muted: #5a6980;
+      --border: #dce5f1;
+
+      --blue: #2563eb;
+      --blue-dark: #1747ab;
+      --blue-light: #eaf1ff;
+
+      --purple: #7042c7;
+      --purple-light: #f1ebff;
+
+      --green: #087c59;
+      --green-light: #e7f8f0;
+
+      --amber: #976000;
+      --amber-light: #fff6de;
+
+      --red: #a33131;
+      --red-light: #fff0f0;
+
+      --shadow: 0 8px 24px rgba(24, 42, 75, 0.07);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+      line-height: 1.5;
+    }
+
+    .container {
+      width: min(1320px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    header {
+      background: linear-gradient(125deg, #102349, #1f4f9f);
+      color: #ffffff;
+      padding: 38px 0 34px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 4vw, 42px);
+      line-height: 1.15;
+    }
+
+    header p {
+      max-width: 900px;
+      color: #e4edff;
+      margin: 0;
+    }
+
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 22px;
+    }
+
+    nav a {
+      color: #ffffff;
+      text-decoration: none;
+      padding: 8px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+      font-size: 13px;
+    }
+
+    nav a:hover,
+    nav a:focus-visible {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    main {
+      padding: 24px 0 46px;
+    }
+
+    section {
+      margin-bottom: 30px;
+      scroll-margin-top: 16px;
+    }
+
+    h2 {
+      font-size: 25px;
+      margin: 0 0 5px;
+      line-height: 1.25;
+    }
+
+    h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    h4 {
+      margin: 0 0 6px;
+      font-size: 14px;
+    }
+
+    p {
+      margin: 0 0 12px;
+    }
+
+    .section-heading {
+      margin-bottom: 14px;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .small {
+      font-size: 13px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .grid-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .grid-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .grid-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .notice {
+      border-radius: 12px;
+      padding: 13px 15px;
+      margin-top: 14px;
+      font-size: 14px;
+    }
+
+    .notice.info {
+      background: var(--blue-light);
+      border-left: 4px solid var(--blue);
+    }
+
+    .notice.warning {
+      background: var(--amber-light);
+      border-left: 4px solid #d69a00;
+    }
+
+    .notice.success {
+      background: var(--green-light);
+      border-left: 4px solid var(--green);
+    }
+
+    .notice.purple {
+      background: var(--purple-light);
+      border-left: 4px solid var(--purple);
+    }
+
+    .stat {
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      background: #fbfcff;
+      padding: 15px;
+      min-width: 0;
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-value {
+      font-size: clamp(21px, 3vw, 28px);
+      font-weight: bold;
+      margin: 5px 0 2px;
+      overflow-wrap: anywhere;
+    }
+
+    .stat-note {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+
+    input,
+    select,
+    button {
+      font: inherit;
+    }
+
+    input[type="number"],
+    select {
+      width: 100%;
+      min-height: 42px;
+      padding: 10px 11px;
+      color: var(--text);
+      background: #ffffff;
+      border: 1px solid #bdcbe0;
+      border-radius: 9px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+    }
+
+    input:focus,
+    select:focus,
+    button:focus-visible {
+      outline: 3px solid rgba(37, 99, 235, 0.25);
+      outline-offset: 2px;
+    }
+
+    .field {
+      margin-bottom: 15px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field-help {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    .range-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .range-heading output {
+      color: var(--blue-dark);
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 9px;
+      padding: 10px 14px;
+      background: var(--blue);
+      color: #ffffff;
+      font-weight: bold;
+    }
+
+    button:hover {
+      background: var(--blue-dark);
+    }
+
+    button.secondary {
+      background: #edf2fb;
+      color: #1c3c72;
+      border: 1px solid #d6e1f2;
+    }
+
+    button.secondary:hover {
+      background: #dce8fa;
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: var(--blue-light);
+      color: var(--blue-dark);
+      font-size: 12px;
+      font-weight: bold;
+      border-radius: 999px;
+      padding: 4px 9px;
+      margin: 0 5px 5px 0;
+    }
+
+    .badge.green {
+      background: var(--green-light);
+      color: var(--green);
+    }
+
+    .badge.purple {
+      background: var(--purple-light);
+      color: var(--purple);
+    }
+
+    .badge.amber {
+      background: var(--amber-light);
+      color: var(--amber);
+    }
+
+    .diagram {
+      background: #101d36;
+      color: #eaf2ff;
+      padding: 18px;
+      border-radius: 12px;
+      white-space: pre-wrap;
+      overflow-x: auto;
+      overflow-wrap: anywhere;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      min-height: 180px;
+    }
+
+    .formula {
+      background: #f6f8fc;
+      border: 1px solid var(--border);
+      padding: 12px;
+      border-radius: 10px;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 750px;
+      background: #ffffff;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #f2f6fc;
+      color: #30405c;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    details {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #ffffff;
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+
+    details[open] {
+      border-color: #aac4f8;
+    }
+
+    summary {
+      cursor: pointer;
+      padding: 15px;
+      font-weight: bold;
+      background: #fbfcff;
+    }
+
+    summary:hover {
+      background: #f1f6ff;
+    }
+
+    .details-body {
+      padding: 16px;
+    }
+
+    ul,
+    ol {
+      padding-left: 21px;
+      margin: 8px 0 12px;
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    .pros {
+      color: var(--green);
+    }
+
+    .cons {
+      color: var(--red);
+    }
+
+    .direction-card {
+      border-top: 5px solid var(--blue);
+    }
+
+    .direction-card.purple-border {
+      border-top-color: var(--purple);
+    }
+
+    .big-letter {
+      display: inline-flex;
+      width: 42px;
+      height: 42px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      background: var(--blue-light);
+      color: var(--blue-dark);
+      font-size: 22px;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    .big-letter.purple {
+      background: var(--purple-light);
+      color: var(--purple);
+    }
+
+    .checklist label {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      font-weight: normal;
+      margin: 0;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .checklist label:last-child {
+      border-bottom: none;
+    }
+
+    .checklist input {
+      margin-top: 4px;
+      accent-color: var(--blue);
+    }
+
+    .footer {
+      color: var(--muted);
+      font-size: 13px;
+      border-top: 1px solid var(--border);
+      padding-top: 18px;
+    }
+
+    a {
+      color: var(--blue-dark);
+    }
+
+    hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 18px 0;
+    }
+
+    @media (max-width: 950px) {
+      .grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .grid-3,
+      .split {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        width: calc(100% - 20px);
+      }
+
+      .grid-2,
+      .grid-4 {
+        grid-template-columns: 1fr;
+      }
+
+      .card {
+        padding: 15px;
+      }
+
+      h2 {
+        font-size: 22px;
+      }
+
+      header {
+        padding: 28px 0;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="container">
+      <h1>AWS Docker: Scale Up vs Scale Out</h1>
+
+      <p>
+        Understand the two main directions for increasing application
+        capacity, compare their architecture, and explore how the choice
+        relates to AWS container services.
+      </p>
+
+      <nav aria-label="Page navigation">
+        <a href="#concept">1. Core concept</a>
+        <a href="#simulator">2. Traffic simulator</a>
+        <a href="#directions">3. Two directions</a>
+        <a href="#comparison">4. Interactive comparison</a>
+        <a href="#architecture">5. Architectures</a>
+        <a href="#options">6. AWS options</a>
+        <a href="#cost">7. EC2 cost</a>
+        <a href="#validation">8. Validation</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- SECTION 1 -->
+    <section id="concept">
+      <div class="section-heading">
+        <h2>1. The core concept</h2>
+        <p class="muted">
+          When an application becomes busy, first identify the bottleneck.
+          Then decide whether to optimise, scale up, scale out, or combine them.
+        </p>
+      </div>
+
+      <div class="grid grid-4">
+        <div class="stat">
+          <div class="stat-label">Traffic</div>
+          <div class="stat-value">How many?</div>
+          <div class="stat-note">
+            Concurrent users, requests and traffic peaks
+          </div>
+        </div>
+
+        <div class="stat">
+          <div class="stat-label">Workload</div>
+          <div class="stat-value">Doing what?</div>
+          <div class="stat-note">
+            Dashboards, database queries, uploads or AI
+          </div>
+        </div>
+
+        <div class="stat">
+          <div class="stat-label">Direction A</div>
+          <div class="stat-value">Scale up</div>
+          <div class="stat-note">
+            Use a bigger individual server
+          </div>
+        </div>
+
+        <div class="stat">
+          <div class="stat-label">Direction B</div>
+          <div class="stat-value">Scale out</div>
+          <div class="stat-note">
+            Run more application instances
+          </div>
+        </div>
+      </div>
+
+      <div class="notice info">
+        <strong>Important:</strong> 10,000 registered users do not necessarily
+        mean 10,000 users are active at the same time. Measure actual traffic,
+        request behaviour and application performance.
+      </div>
+    </section>
+
+    <!-- SECTION 2 -->
+    <section id="simulator">
+      <div class="section-heading">
+        <h2>2. Interactive traffic simulator</h2>
+        <p class="muted">
+          See how active users translate into an illustrative average request
+          rate. This is not a server-capacity test.
+        </p>
+      </div>
+
+      <div class="split">
+        <div class="card">
+          <h3>Application inputs</h3>
+
+          <div class="field">
+            <label for="registeredUsers">Registered users</label>
+            <input id="registeredUsers" type="number" min="0" max="100000000" step="1" value="1000">
+            <div class="field-help">
+              Total accounts, not simultaneous traffic.
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="range-heading">
+              <label for="concurrentUsers">
+                Active users at the same time
+              </label>
+              <output id="concurrentOutput" for="concurrentUsers">20</output>
+            </div>
+
+            <input id="concurrentUsers" type="range" min="1" max="500" step="1" value="20">
+
+            <div class="field-help">
+              The 500-user slider limit is only for this demonstration.
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="range-heading">
+              <label for="requestInterval">
+                Seconds between requests per active user
+              </label>
+              <output id="intervalOutput" for="requestInterval">2 sec</output>
+            </div>
+
+            <input id="requestInterval" type="range" min="1" max="60" step="1" value="2">
+          </div>
+
+          <div class="field">
+            <div class="range-heading">
+              <label for="responseTime">
+                Average time one request is in progress
+              </label>
+              <output id="responseOutput" for="responseTime">0.5 sec</output>
+            </div>
+
+            <input id="responseTime" type="range" min="0.1" max="10" step="0.1" value="0.5">
+
+            <div class="field-help">
+              Use a measured average if available. This is not CPU time.
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="workload">Main workload</label>
+            <select id="workload">
+              <option value="web">Website / dashboard / standard API</option>
+              <option value="multi">Frontend + API + database</option>
+              <option value="heavy">File upload / document / AI processing</option>
+              <option value="jobs">Short-running event or scheduled job</option>
+            </select>
+          </div>
+
+          <div class="button-row">
+            <button type="button" id="exampleDashboard">
+              Example: dashboard
+            </button>
+
+            <button type="button" id="exampleDocuments" class="secondary">
+              Example: document app
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="grid grid-2">
+            <div class="stat">
+              <div class="stat-label">Registered users</div>
+              <div class="stat-value" id="registeredResult">1,000</div>
+              <div class="stat-note">Total accounts</div>
+            </div>
+
+            <div class="stat">
+              <div class="stat-label">Active users</div>
+              <div class="stat-value" id="concurrentResult">20</div>
+              <div class="stat-note">At the same time</div>
+            </div>
+
+            <div class="stat">
+              <div class="stat-label">Estimated request rate</div>
+              <div class="stat-value" id="rpsResult">10.00 / sec</div>
+              <div class="stat-note">Illustrative average</div>
+            </div>
+
+            <div class="stat">
+              <div class="stat-label">Requests in progress</div>
+              <div class="stat-value" id="inflightResult">5.00</div>
+              <div class="stat-note">Illustrative average</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 16px;">
+            <h3>Calculation</h3>
+
+            <div class="formula" id="formulaRps"></div>
+
+            <div style="height: 10px;"></div>
+
+            <div class="formula" id="formulaInflight"></div>
+
+            <div class="notice warning">
+              <strong>Not a sizing calculator:</strong> These formulas assume
+              stable averages. They do not model bursts, CPU usage, database
+              bottlenecks, background jobs or caching.
+            </div>
+
+            <div class="notice info" id="workloadInsight"></div>
+
+            <div id="userWarning" class="notice warning" hidden=""></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3 -->
+    <section id="directions">
+      <div class="section-heading">
+        <h2>3. The two directions</h2>
+        <p class="muted">
+          Both approaches can increase capacity, but they solve the problem
+          in different ways.
+        </p>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card direction-card">
+          <div class="big-letter">A</div>
+
+          <h3>Scale up: use a bigger server</h3>
+
+          <p>
+            Replace or resize the existing server to obtain more CPU,
+            memory, or other resources on one machine.
+          </p>
+
+          <div class="diagram">BEFORE
+
+Users
+  |
+  v
+Small server
+  +-- Application
+
+
+AFTER
+
+Users
+  |
+  v
+Bigger server
+  +-- Same application
+  +-- More CPU and/or memory</div>
+
+          <h4 style="margin-top: 16px;" class="pros">Advantages</h4>
+          <ul>
+            <li>Usually simpler to understand and operate.</li>
+            <li>Application may not need major architectural changes.</li>
+            <li>Useful when one server lacks CPU or memory.</li>
+          </ul>
+
+          <h4 class="cons">Limitations</h4>
+          <ul>
+            <li>One server can remain a single point of failure.</li>
+            <li>Changing instance type may require downtime.</li>
+            <li>There is a limit to how large one server can become.</li>
+            <li>A bigger server may not fix a database or external API bottleneck.</li>
+          </ul>
+        </div>
+
+        <div class="card direction-card purple-border">
+          <div class="big-letter purple">B</div>
+
+          <h3>Scale out: run more application instances</h3>
+
+          <p>
+            Run multiple copies of the application. A load balancer can
+            distribute incoming requests between them.
+          </p>
+
+          <div class="diagram">USERS
+  |
+  v
+Load balancer
+  |
+  +--&gt; Application instance 1
+  |
+  +--&gt; Application instance 2
+  |
+  +--&gt; Application instance 3
+           |
+           v
+   Shared data services</div>
+
+          <h4 style="margin-top: 16px;" class="pros">Advantages</h4>
+          <ul>
+            <li>Application capacity can be added by running more copies.</li>
+            <li>Multiple instances can improve resilience when configured correctly.</li>
+            <li>Capacity can be adjusted to changing demand.</li>
+          </ul>
+
+          <h4 class="cons">Limitations</h4>
+          <ul>
+            <li>Requires load balancing, networking and deployment coordination.</li>
+            <li>Sessions, uploaded files and application state need shared handling.</li>
+            <li>The database can still be a bottleneck or single point of failure.</li>
+            <li>Additional infrastructure increases complexity and cost.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="notice purple">
+        <strong>They can be combined:</strong> You could run three application
+        instances and later increase the size of each one. Scaling out does not
+        mean that every instance must be small.
+      </div>
+    </section>
+
+    <!-- SECTION 4 -->
+    <section id="comparison">
+      <div class="section-heading">
+        <h2>4. Interactive scale-up vs scale-out comparison</h2>
+        <p class="muted">
+          Change the assumptions below. The diagrams, example capacity and
+          cost estimates update immediately.
+        </p>
+      </div>
+
+      <div class="notice warning" style="margin-bottom: 16px;">
+        <strong>Illustrative model:</strong> The per-instance request capacity
+        and prices below are editable assumptions—not AWS guarantees or current
+        quotes. Aggregate scale-out capacity assumes equal traffic distribution
+        and no shared bottlenecks. Actual capacity can be lower.
+      </div>
+
+      <div class="split">
+        <div class="card">
+          <h3>Assumptions</h3>
+
+          <div class="field">
+            <label for="comparisonHours">Running hours per month</label>
+            <input id="comparisonHours" type="number" min="0" max="744" step="1" value="730">
+            <div class="field-help">
+              Applied to all servers in this comparison.
+            </div>
+          </div>
+
+          <hr>
+
+          <span class="badge">A. Scale up</span>
+
+          <div class="field">
+            <label for="upServerName">Bigger-server example</label>
+            <select id="upServerName">
+              <option value="2 vCPU / 4 GiB">
+                Example: 2 vCPU / 4 GiB
+              </option>
+              <option value="4 vCPU / 8 GiB" selected="">
+                Example: 4 vCPU / 8 GiB
+              </option>
+              <option value="8 vCPU / 16 GiB">
+                Example: 8 vCPU / 16 GiB
+              </option>
+            </select>
+
+            <div class="field-help">
+              This is a diagram label only. Enter the appropriate price and
+              measured capacity separately.
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="upHourly">Bigger server: assumed price per hour ($)</label>
+            <input id="upHourly" type="number" min="0" max="100000" step="0.00001" value="0.10">
+          </div>
+
+          <div class="field">
+            <label for="upCapacity">
+              Bigger server: tested/assumed requests per second
+            </label>
+            <input id="upCapacity" type="number" min="0" max="1000000" step="1" value="80">
+          </div>
+
+          <hr>
+
+          <span class="badge purple">B. Scale out</span>
+
+          <div class="field">
+            <div class="range-heading">
+              <label for="outInstances">Number of application instances</label>
+              <output id="outInstancesOutput" for="outInstances">3</output>
+            </div>
+
+            <input id="outInstances" type="range" min="1" max="8" step="1" value="3">
+
+            <div class="field-help">
+              One instance is included so you can see the starting point.
+              Multiple instances are needed for scale-out redundancy.
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="outHourly">
+              Each application instance: assumed price per hour ($)
+            </label>
+            <input id="outHourly" type="number" min="0" max="100000" step="0.00001" value="0.04">
+          </div>
+
+          <div class="field">
+            <label for="outCapacity">
+              Each instance: tested/assumed requests per second
+            </label>
+            <input id="outCapacity" type="number" min="0" max="1000000" step="1" value="30">
+          </div>
+
+          <div class="field">
+            <label for="loadBalancerCost">
+              Estimated load-balancer monthly cost ($)
+            </label>
+            <input id="loadBalancerCost" type="number" min="0" max="10000000" step="0.01" value="20">
+
+            <div class="field-help">
+              Example amount only. Enter a Region-specific estimate including
+              relevant usage charges.
+            </div>
+          </div>
+
+          <button type="button" id="resetComparison" class="secondary">
+            Reset comparison example
+          </button>
+        </div>
+
+        <div>
+          <div class="card direction-card">
+            <span class="badge">Direction A</span>
+            <h3>Scale-up result</h3>
+
+            <div class="diagram" id="upDiagram"></div>
+
+            <div class="grid grid-2" style="margin-top: 15px;">
+              <div class="stat">
+                <div class="stat-label">Example application capacity</div>
+                <div class="stat-value" id="upCapacityResult">80 / sec</div>
+                <div class="stat-note">
+                  Assumed or measured value for one server
+                </div>
+              </div>
+
+              <div class="stat">
+                <div class="stat-label">Example monthly compute</div>
+                <div class="stat-value" id="upCostResult">$73.00</div>
+                <div class="stat-note">
+                  One server × hourly price × hours
+                </div>
+              </div>
+            </div>
+
+            <div class="notice info" id="upTrafficAssessment"></div>
+          </div>
+
+          <div class="card direction-card purple-border" style="margin-top: 16px;">
+            <span class="badge purple">Direction B</span>
+            <h3>Scale-out result</h3>
+
+            <div class="diagram" id="outDiagram"></div>
+
+            <div class="grid grid-2" style="margin-top: 15px;">
+              <div class="stat">
+                <div class="stat-label">Idealised application capacity</div>
+                <div class="stat-value" id="outCapacityResult">90 / sec</div>
+                <div class="stat-note">
+                  Instances × assumed capacity per instance
+                </div>
+              </div>
+
+              <div class="stat">
+                <div class="stat-label">Example monthly total</div>
+                <div class="stat-value" id="outCostResult">$107.60</div>
+                <div class="stat-note">
+                  Compute + entered load-balancer amount
+                </div>
+              </div>
+            </div>
+
+            <div class="notice purple" id="outTrafficAssessment"></div>
+
+            <div class="notice warning" id="failureAssessment"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 16px;">
+        <h3>How to read the comparison</h3>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Question</th>
+                <th>A. Scale up</th>
+                <th>B. Scale out</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr>
+                <td>What changes?</td>
+                <td>One server becomes larger.</td>
+                <td>More application instances run simultaneously.</td>
+              </tr>
+
+              <tr>
+                <td>How is example capacity calculated?</td>
+                <td>Entered capacity for the larger server.</td>
+                <td>Number of instances × entered capacity per instance.</td>
+              </tr>
+
+              <tr>
+                <td>How is example cost calculated?</td>
+                <td>One server × hourly rate × monthly hours.</td>
+                <td>
+                  Instances × hourly rate × monthly hours, plus the entered
+                  load-balancer estimate.
+                </td>
+              </tr>
+
+              <tr>
+                <td>Does it automatically remove all failure risk?</td>
+                <td>No. One server can still fail.</td>
+                <td>
+                  No. Instances, zones, load balancing and data services must
+                  be designed for resilience.
+                </td>
+              </tr>
+
+              <tr>
+                <td>Does it automatically fix the database?</td>
+                <td>No.</td>
+                <td>No. The database may need separate optimisation or scaling.</td>
+              </tr>
+
+              <tr>
+                <td>When is it often easier?</td>
+                <td>A simple app needs more server resources.</td>
+                <td>
+                  The app needs multiple copies, deployment flexibility or
+                  better resilience.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="notice warning">
+          <strong>Cost exclusions:</strong> Both examples omit storage,
+          database, networking, monitoring, backups, taxes and other services
+          unless you include them separately. The scale-up example also does
+          not include a load balancer.
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5 -->
+    <section id="architecture">
+      <div class="section-heading">
+        <h2>5. Explore architecture patterns</h2>
+        <p class="muted">
+          Select an architecture to see where the application and supporting
+          services run.
+        </p>
+      </div>
+
+      <div class="split">
+        <div class="card">
+          <div class="field">
+            <label for="architectureSelect">Architecture pattern</label>
+            <select id="architectureSelect">
+              <option value="compose">EC2 + Docker Compose</option>
+              <option value="scaleup">A. Scale up: bigger EC2 server</option>
+              <option value="scaleout">B. Scale out: multiple instances</option>
+              <option value="fargate">ECS + Fargate</option>
+              <option value="apprunner">App Runner</option>
+              <option value="lambda">Lambda container image</option>
+              <option value="documents">Document processing with workers</option>
+            </select>
+          </div>
+
+          <div class="diagram" id="architectureDiagram"></div>
+        </div>
+
+        <div class="card">
+          <h3 id="architectureTitle"></h3>
+          <p id="architectureDescription"></p>
+
+          <h4>Advantages</h4>
+          <ul id="architecturePros"></ul>
+
+          <h4>Trade-offs</h4>
+          <ul id="architectureCons"></ul>
+
+          <div class="notice info">
+            Persistent data, backups and database capacity must be designed
+            separately. More application instances do not automatically scale
+            the database.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6 -->
+    <section id="options">
+      <div class="section-heading">
+        <h2>6. Compare eight AWS container options</h2>
+        <p class="muted">
+          Scaling direction and AWS service are related, but they are not the
+          same decision.
+        </p>
+      </div>
+
+      <div class="notice info" style="margin-bottom: 16px;">
+        <strong>Example:</strong> You can scale up an EC2 server, or scale out
+        using multiple EC2 instances. ECS and Fargate can help orchestrate
+        multiple application tasks, but still require configuration.
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Option</th>
+              <th>Underlying server</th>
+              <th>Scaling approach</th>
+              <th>Typical use</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            <tr>
+              <td>EC2 + Docker</td>
+              <td>You manage</td>
+              <td>Resize or add servers with supporting configuration</td>
+              <td>Small application / learning</td>
+            </tr>
+
+            <tr>
+              <td>EC2 + Docker Compose</td>
+              <td>You manage</td>
+              <td>Often starts on one server; multi-server needs more tooling</td>
+              <td>Multiple containers on one server</td>
+            </tr>
+
+            <tr>
+              <td>ECS on EC2</td>
+              <td>Responsibilities depend on configuration</td>
+              <td>Configure task orchestration and EC2 capacity</td>
+              <td>Container services on EC2</td>
+            </tr>
+
+            <tr>
+              <td>ECS + Fargate</td>
+              <td>AWS manages host</td>
+              <td>Configure task count and scaling</td>
+              <td>Containers without host administration</td>
+            </tr>
+
+            <tr>
+              <td>EKS</td>
+              <td>Depends on compute option</td>
+              <td>Kubernetes-based scaling</td>
+              <td>Applications requiring Kubernetes</td>
+            </tr>
+
+            <tr>
+              <td>App Runner</td>
+              <td>AWS manages host</td>
+              <td>Managed web-service scaling</td>
+              <td>Web application / HTTP API</td>
+            </tr>
+
+            <tr>
+              <td>Lightsail containers</td>
+              <td>AWS manages host</td>
+              <td>Configured service capacity</td>
+              <td>Simpler container deployments</td>
+            </tr>
+
+            <tr>
+              <td>Lambda container image</td>
+              <td>AWS manages host</td>
+              <td>Invocation scaling, subject to limits</td>
+              <td>Short event-driven jobs</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="height: 16px;"></div>
+
+      <details>
+        <summary>1. EC2 + Docker</summary>
+        <div class="details-body">
+          <p>
+            Run Docker on a virtual server. You manage the operating system,
+            updates, deployment and security.
+          </p>
+          <p>
+            <strong>Scaling:</strong> You can resize the server or build a
+            multi-server architecture with load balancing.
+          </p>
+          <p>
+            <strong>Watch out:</strong> One server is a single point of failure.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>2. EC2 + Docker Compose</summary>
+        <div class="details-body">
+          <p>
+            Define multiple containers, such as frontend, API and database,
+            in a Compose configuration.
+          </p>
+          <p>
+            <strong>Scaling:</strong> Often starts on one server. Compose alone
+            is not full multi-server orchestration.
+          </p>
+          <p>
+            <strong>Watch out:</strong> Persistent volumes, secrets and backups
+            need careful management.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>3. ECS on EC2</summary>
+        <div class="details-body">
+          <p>
+            ECS schedules containers on EC2-based capacity. It can maintain
+            desired task counts and support configured deployments.
+          </p>
+          <p>
+            <strong>Scaling:</strong> Configure both application task scaling
+            and sufficient EC2 capacity.
+          </p>
+          <p>
+            <strong>Watch out:</strong> Compute, networking, logs and other
+            resources affect cost.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>4. ECS + Fargate</summary>
+        <div class="details-body">
+          <p>
+            ECS orchestrates tasks while Fargate provides compute without
+            direct EC2 host administration.
+          </p>
+          <p>
+            <strong>Scaling:</strong> Run and scale multiple tasks when configured.
+          </p>
+          <p>
+            <strong>Watch out:</strong> You still design IAM, networking,
+            persistent data, monitoring and resilience.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>5. Amazon EKS</summary>
+        <div class="details-body">
+          <p>
+            Managed Kubernetes control plane for Kubernetes applications.
+          </p>
+          <p>
+            <strong>Scaling:</strong> Kubernetes scaling depends on the
+            application, configuration and available compute.
+          </p>
+          <p>
+            <strong>Watch out:</strong> Cluster charges, compute costs and
+            operational complexity.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>6. AWS App Runner</summary>
+        <div class="details-body">
+          <p>
+            Managed deployment for web applications and HTTP APIs.
+          </p>
+          <p>
+            <strong>Scaling:</strong> Provides service scaling without direct
+            server management.
+          </p>
+          <p>
+            <strong>Watch out:</strong> Databases, persistent storage and
+            connected services still need separate planning.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>7. Lightsail containers</summary>
+        <div class="details-body">
+          <p>
+            A simplified managed container service with plan-based capacity.
+          </p>
+          <p>
+            <strong>Scaling:</strong> Configure service capacity according
+            to the service's available options.
+          </p>
+          <p>
+            <strong>Watch out:</strong> Less infrastructure flexibility than
+            more configurable AWS services.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>8. Lambda container image</summary>
+        <div class="details-body">
+          <p>
+            Package a Lambda function as a container image for event-driven
+            execution.
+          </p>
+          <p>
+            <strong>Scaling:</strong> Invocations scale automatically,
+            subject to service limits.
+          </p>
+          <p>
+            <strong>Watch out:</strong> Lambda is not a general replacement
+            for an always-running application server. An invocation has a
+            maximum execution time of 15 minutes.
+          </p>
+        </div>
+      </details>
+    </section>
+
+    <!-- SECTION 7 -->
+    <section id="cost">
+      <div class="section-heading">
+        <h2>7. EC2 monthly cost calculator</h2>
+        <p class="muted">
+          Enter an hourly rate and any extra monthly costs. This calculator is
+          separate from the scale-up vs scale-out comparison above.
+        </p>
+      </div>
+
+      <div class="split">
+        <div class="card">
+          <div class="field">
+            <label for="instanceType">Example instance</label>
+
+            <select id="instanceType">
+              <option value="t3.micro">t3.micro — 2 vCPU, 1 GiB</option>
+              <option value="t3.small" selected="">t3.small — 2 vCPU, 2 GiB</option>
+              <option value="t8i.micro">t8i.micro — 2 vCPU, 1 GiB</option>
+              <option value="t8i.small">t8i.small — 2 vCPU, 2 GiB</option>
+              <option value="c7i-flex.large">c7i-flex.large — 2 vCPU, 4 GiB</option>
+              <option value="m7i-flex.large">m7i-flex.large — 2 vCPU, 8 GiB</option>
+              <option value="custom">Custom hourly rate</option>
+            </select>
+
+            <div class="field-help">
+              Selecting an instance fills in an illustrative rate. Verify
+              availability and current pricing for your AWS Region.
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="ec2Hourly">EC2 hourly rate ($)</label>
+            <input id="ec2Hourly" type="number" min="0" max="100000" step="0.00001" value="0.0208">
+          </div>
+
+          <div class="field">
+            <label for="ec2Count">Number of EC2 instances</label>
+            <input id="ec2Count" type="number" min="1" max="1000" step="1" value="1">
+          </div>
+
+          <div class="field">
+            <label for="ec2Hours">Running hours per month</label>
+            <input id="ec2Hours" type="number" min="0" max="744" step="1" value="730">
+          </div>
+
+          <h4>Estimated additional monthly costs</h4>
+
+          <p class="small muted">
+            Default values are zero because actual costs have not been entered.
+            Zero does not mean the service is free.
+          </p>
+
+          <div class="grid grid-2">
+            <div class="field">
+              <label for="ebsCost">EBS storage ($)</label>
+              <input id="ebsCost" type="number" min="0" step="0.01" value="0">
+            </div>
+
+            <div class="field">
+              <label for="networkCost">Public IP / network ($)</label>
+              <input id="networkCost" type="number" min="0" step="0.01" value="0">
+            </div>
+
+            <div class="field">
+              <label for="backupCost">Backups / logs ($)</label>
+              <input id="backupCost" type="number" min="0" step="0.01" value="0">
+            </div>
+
+            <div class="field">
+              <label for="otherCost">Other services / taxes ($)</label>
+              <input id="otherCost" type="number" min="0" step="0.01" value="0">
+            </div>
+          </div>
+        </div>
+
+        <div class="card" aria-live="polite">
+          <h3>Estimated monthly amount</h3>
+
+          <div class="grid grid-2">
+            <div class="stat">
+              <div class="stat-label">EC2 compute</div>
+              <div class="stat-value" id="computeCost">$15.18</div>
+              <div class="stat-note" id="computeFormula"></div>
+            </div>
+
+            <div class="stat">
+              <div class="stat-label">Entered extras</div>
+              <div class="stat-value" id="extrasCost">$0.00</div>
+              <div class="stat-note">Only amounts entered by you</div>
+            </div>
+          </div>
+
+          <div class="stat" style="margin-top: 16px; background: #edf4ff;">
+            <div class="stat-label">Estimated total before credits</div>
+            <div class="stat-value" id="totalCost">$15.18</div>
+            <div class="stat-note">Compute plus entered extras</div>
+          </div>
+
+          <div class="notice warning">
+            <strong>Not included automatically:</strong> CPU credit charges,
+            EBS, public IPv4, traffic, backups, logs, databases, load balancers,
+            taxes and other services. EBS may continue to incur charges after
+            an instance is stopped.
+          </div>
+
+          <div class="notice info">
+            Docker Engine and Docker Compose on Linux have no separate AWS
+            per-container fee. Docker Desktop has different licensing terms.
+          </div>
+
+          <p class="small" style="margin-top: 14px;">
+            For an official architecture estimate, use the
+            <a href="https://calculator.aws/" target="_blank" rel="noopener">AWS Pricing Calculator</a>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 8 -->
+    <section id="validation">
+      <div class="section-heading">
+        <h2>8. Validate your scaling decision</h2>
+        <p class="muted">
+          Use measurements and failure tests before deciding that an
+          architecture is production-ready.
+        </p>
+      </div>
+
+      <div class="split">
+        <div class="card">
+          <h3>Practical checklist</h3>
+
+          <div class="checklist" id="checklist">
+            <label>
+              <input type="checkbox">
+              <span>
+                List the application containers, databases and background jobs.
+              </span>
+            </label>
+
+            <label>
+              <input type="checkbox">
+              <span>
+                Estimate peak users and realistic user actions.
+              </span>
+            </label>
+
+            <label>
+              <input type="checkbox">
+              <span>
+                Define response-time and error-rate targets.
+              </span>
+            </label>
+
+            <label>
+              <input type="checkbox">
+              <span>
+                Load test the current system, including traffic bursts.
+              </span>
+            </label>
+
+            <label>
+              <input type="checkbox">
+              <span>
+                Identify whether the bottleneck is CPU, memory, database,
+                network or an external service.
+              </span>
+            </label>
+
+            <label>
+              <input type="checkbox">
+              <span>
+                For scale out, move sessions and uploaded files out of
+                individual application instances where necessary.
+              </span>
+            </label>
+
+            <label>
+              <input type="checkbox">
+              <span>
+                Test instance failure, health checks and recovery.
+              </span>
+            </label>
+
+            <label>
+              <input type="checkbox">
+              <span>
+                Protect persistent data and test a backup restore.
+              </span>
+            </label>
+
+            <label>
+              <input type="checkbox">
+              <span>
+                Configure access controls, secrets, security updates and alerts.
+              </span>
+            </label>
+
+            <label>
+              <input type="checkbox">
+              <span>
+                Estimate full monthly cost and set a billing alert.
+              </span>
+            </label>
+          </div>
+
+          <div class="notice success" id="checklistProgress">
+            Completed: 0 / 10
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Decision sequence</h3>
+
+          <ol>
+            <li>
+              <strong>Measure:</strong> Record request rate, latency, error rate,
+              CPU, memory and database performance.
+            </li>
+
+            <li>
+              <strong>Identify the bottleneck:</strong> Confirm which component
+              limits the system before changing infrastructure.
+            </li>
+
+            <li>
+              <strong>Consider optimisation:</strong> Improve slow database
+              queries, caching or inefficient code where appropriate.
+            </li>
+
+            <li>
+              <strong>Consider A — scale up:</strong> If the application server
+              needs more CPU or memory, test a larger server.
+            </li>
+
+            <li>
+              <strong>Consider B — scale out:</strong> If multiple application
+              copies are appropriate, test them behind a load balancer.
+            </li>
+
+            <li>
+              <strong>Check supporting services:</strong> Verify that the
+              database, queue, storage and external APIs can handle the load.
+            </li>
+
+            <li>
+              <strong>Re-test:</strong> Compare latency, errors, recovery and
+              full cost after the change.
+            </li>
+          </ol>
+
+          <hr>
+
+          <h4>Useful AWS links</h4>
+
+          <ul class="small">
+            <li>
+              <a href="https://aws.amazon.com/ec2/pricing/" target="_blank" rel="noopener">EC2 pricing</a>
+            </li>
+
+            <li>
+              <a href="https://aws.amazon.com/ecs/pricing/" target="_blank" rel="noopener">ECS pricing</a>
+            </li>
+
+            <li>
+              <a href="https://aws.amazon.com/fargate/pricing/" target="_blank" rel="noopener">Fargate pricing</a>
+            </li>
+
+            <li>
+              <a href="https://aws.amazon.com/apprunner/pricing/" target="_blank" rel="noopener">App Runner pricing</a>
+            </li>
+
+            <li>
+              <a href="https://aws.amazon.com/lightsail/pricing/" target="_blank" rel="noopener">Lightsail pricing</a>
+            </li>
+
+            <li>
+              <a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html" target="_blank" rel="noopener">Lambda quotas</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">
+      Educational planning tool. Example capacities and prices are not
+      guarantees or AWS quotes. Confirm current pricing, service availability,
+      architecture requirements and load-test results before deployment.
+    </div>
+  </main>
+
+  <script>
+    "use strict";
+
+    const $ = (id) => document.getElementById(id);
+
+    const instancePrices = {
+      "t3.micro": 0.0104,
+      "t3.small": 0.0208,
+      "t8i.micro": 0.01248,
+      "t8i.small": 0.02496,
+      "c7i-flex.large": 0.08479,
+      "m7i-flex.large": 0.09576
+    };
+
+    const architectureData = {
+      compose: {
+        title: "EC2 + Docker Compose",
+        diagram:
+`Users
+  |
+  v
+EC2 instance
+  |
+  +-- Docker Compose
+       +-- Frontend container
+       +-- Backend/API container
+       +-- Database container
+  |
+  +-- Persistent storage and backups`,
+        description:
+          "One EC2 instance runs multiple containers. Compose defines how " +
+          "they start, connect and use volumes.",
+        pros: [
+          "Straightforward starting point for a small multi-container application.",
+          "Containers share one server; there is no AWS charge per Docker container."
+        ],
+        cons: [
+          "The instance can be a single point of failure.",
+          "You maintain the server, protect secrets and manage persistent data."
+        ]
+      },
+
+      scaleup: {
+        title: "A. Scale up: use a bigger server",
+        diagram:
+`BEFORE
+Users --> Small EC2 --> Application
+
+AFTER
+Users --> Bigger EC2 --> Application
+              |
+              +-- More CPU and/or memory`,
+        description:
+          "Move to an instance with more resources. This increases the " +
+          "capacity of one server rather than adding application copies.",
+        pros: [
+          "Relatively simple architecture.",
+          "Can address a CPU or memory bottleneck on the application server."
+        ],
+        cons: [
+          "A single server can still fail.",
+          "Resizing may involve downtime and may not fix database bottlenecks."
+        ]
+      },
+
+      scaleout: {
+        title: "B. Scale out: run more application instances",
+        diagram:
+`Users
+  |
+  v
+Load balancer
+  |
+  +--> Application instance A
+  |
+  +--> Application instance B
+  |
+  +--> Application instance C
+            |
+            v
+     Shared database / storage`,
+        description:
+          "Multiple application instances handle requests. A load balancer " +
+          "distributes traffic between healthy instances.",
+        pros: [
+          "Application capacity can be increased by adding instances.",
+          "Multiple instances can improve resilience when correctly configured."
+        ],
+        cons: [
+          "Sessions, files and deployments need multi-instance design.",
+          "The database and other shared services can remain bottlenecks."
+        ]
+      },
+
+      fargate: {
+        title: "ECS + Fargate",
+        diagram:
+`Users
+  |
+  v
+Load balancer, if required
+  |
+  v
+Amazon ECS service
+  |
+  +--> Fargate task A --> container
+  +--> Fargate task B --> container
+  |
+  v
+Separate persistent data service`,
+        description:
+          "ECS orchestrates tasks while Fargate supplies compute without " +
+          "direct EC2 host administration.",
+        pros: [
+          "No direct host OS patching or EC2 server administration.",
+          "Task deployment and scaling can be configured."
+        ],
+        cons: [
+          "Networking, logs, task resources and load balancing affect cost.",
+          "Resilience requires appropriate configuration and supporting services."
+        ]
+      },
+
+      apprunner: {
+        title: "AWS App Runner",
+        diagram:
+`Container image
+      |
+      v
+AWS App Runner
+      |
+      +--> Managed web service
+      |
+      v
+Users access website / HTTP API
+
+Database, if needed, is separate`,
+        description:
+          "App Runner provides a managed path for deploying a web " +
+          "application or HTTP API from a container image.",
+        pros: [
+          "Simple deployment without direct EC2 management.",
+          "Designed for web services with scaling features."
+        ],
+        cons: [
+          "Less host control than running your own EC2 server.",
+          "Persistent data and connected services require separate design."
+        ]
+      },
+
+      lambda: {
+        title: "Lambda container image",
+        diagram:
+`Event / API request / schedule
+             |
+             v
+     Lambda function
+  packaged as container image
+             |
+             v
+     Process and return result
+
+Persistent data --> external service`,
+        description:
+          "The container image packages a Lambda function, which runs on " +
+          "invocation rather than as a conventional permanent server.",
+        pros: [
+          "Useful for short, intermittent and event-driven jobs.",
+          "No server administration."
+        ],
+        cons: [
+          "The workload must follow the Lambda execution model.",
+          "A single invocation has a maximum duration of 15 minutes."
+        ]
+      },
+
+      documents: {
+        title: "Document processing with workers",
+        diagram:
+`User uploads file
+        |
+        v
+Website / API -----> Object storage
+        |
+        v
+      Queue
+        |
+        +--> Worker container A
+        +--> Worker container B
+                    |
+                    v
+             Database / results
+                    |
+                    v
+             User views result`,
+        description:
+          "The API accepts the upload and queues processing. Workers handle " +
+          "documents separately from ordinary web requests.",
+        pros: [
+          "Web requests and heavy document tasks can be managed separately.",
+          "Workers can scale independently when the system is designed for it."
+        ],
+        cons: [
+          "Requires queue, storage, status, retry and failure handling.",
+          "Worker compute, storage and AI services add costs."
+        ]
+      }
+    };
+
+    function numberValue(id, fallback, min, max) {
+      const raw = $(id).value;
+
+      if (raw === "") {
+        return fallback;
+      }
+
+      const value = Number(raw);
+
+      if (!Number.isFinite(value)) {
+        return fallback;
+      }
+
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function integerValue(id, fallback, min, max) {
+      return Math.floor(numberValue(id, fallback, min, max));
+    }
+
+    function money(value) {
+      return "$" + value.toFixed(2);
+    }
+
+    function formatNumber(value, decimals) {
+      return value.toLocaleString(undefined, {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function setList(id, items) {
+      const list = $(id);
+      list.replaceChildren();
+
+      items.forEach((item) => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        list.appendChild(li);
+      });
+    }
+
+    function getTrafficRps() {
+      const concurrent = numberValue("concurrentUsers", 20, 1, 500);
+      const interval = numberValue("requestInterval", 2, 1, 60);
+
+      return concurrent / interval;
+    }
+
+    function updateSimulator() {
+      const registered = integerValue(
+        "registeredUsers",
+        0,
+        0,
+        100000000
+      );
+
+      const concurrent = numberValue(
+        "concurrentUsers",
+        20,
+        1,
+        500
+      );
+
+      const interval = numberValue(
+        "requestInterval",
+        2,
+        1,
+        60
+      );
+
+      const response = numberValue(
+        "responseTime",
+        0.5,
+        0.1,
+        10
+      );
+
+      const workload = $("workload").value;
+      const requestsPerSecond = concurrent / interval;
+      const requestsInProgress = requestsPerSecond * response;
+
+      $("concurrentOutput").textContent = concurrent.toLocaleString();
+      $("intervalOutput").textContent = interval + " sec";
+      $("responseOutput").textContent = response.toFixed(1) + " sec";
+
+      $("registeredResult").textContent = registered.toLocaleString();
+      $("concurrentResult").textContent = concurrent.toLocaleString();
+
+      $("rpsResult").textContent =
+        formatNumber(requestsPerSecond, 2) + " / sec";
+
+      $("inflightResult").textContent =
+        formatNumber(requestsInProgress, 2);
+
+      $("formulaRps").textContent =
+        concurrent.toLocaleString() +
+        " active users ÷ " +
+        interval +
+        " sec = " +
+        formatNumber(requestsPerSecond, 2) +
+        " requests/sec";
+
+      $("formulaInflight").textContent =
+        formatNumber(requestsPerSecond, 2) +
+        " requests/sec × " +
+        response.toFixed(1) +
+        " sec = " +
+        formatNumber(requestsInProgress, 2) +
+        " requests in progress";
+
+      const insights = {
+        web:
+          "A dashboard or standard API may be lightweight, but actual " +
+          "requirements depend on application code, database queries, caching " +
+          "and traffic patterns.",
+
+        multi:
+          "A frontend, API and database share resources if placed on one " +
+          "server. Measure application and database performance separately.",
+
+        heavy:
+          "Document and AI workloads can consume significant resources. " +
+          "Consider a queue, separate workers, durable storage and external " +
+          "AI-service costs.",
+
+        jobs:
+          "For intermittent jobs, compare Lambda and scheduled container " +
+          "tasks. Check duration, dependencies and persistence requirements."
+      };
+
+      $("workloadInsight").textContent = insights[workload];
+
+      const warning = $("userWarning");
+
+      if (concurrent > registered) {
+        warning.hidden = false;
+        warning.textContent =
+          "The active-user input is greater than the registered-user input. " +
+          "This may be valid for anonymous visitors, but check the numbers " +
+          "if every user must have an account.";
+      } else {
+        warning.hidden = true;
+        warning.textContent = "";
+      }
+
+      updateComparison();
+    }
+
+    function assessmentText(label, capacity, traffic) {
+      const capacityText = formatNumber(capacity, 2);
+      const trafficText = formatNumber(traffic, 2);
+
+      if (capacity <= 0) {
+        return label +
+          ": no positive capacity has been entered. " +
+          "Enter a tested or assumed value before comparing with traffic.";
+      }
+
+      if (capacity >= traffic) {
+        return label +
+          ": the illustrative capacity of " +
+          capacityText +
+          " requests/sec is at or above the simulator's average of " +
+          trafficText +
+          " requests/sec. This does not demonstrate sufficient headroom, " +
+          "burst capacity or production readiness.";
+      }
+
+      return label +
+        ": the illustrative capacity of " +
+        capacityText +
+        " requests/sec is below the simulator's average of " +
+        trafficText +
+        " requests/sec. Review the assumptions and test the system.";
+    }
+
+    function updateComparison() {
+      const hours = numberValue("comparisonHours", 730, 0, 744);
+
+      const upName = $("upServerName").value;
+      const upHourly = numberValue("upHourly", 0, 0, 100000);
+      const upCapacity = numberValue("upCapacity", 0, 0, 1000000);
+
+      const instances = integerValue("outInstances", 3, 1, 8);
+      const outHourly = numberValue("outHourly", 0, 0, 100000);
+      const perInstanceCapacity = numberValue(
+        "outCapacity",
+        0,
+        0,
+        1000000
+      );
+
+      const loadBalancerCost = numberValue(
+        "loadBalancerCost",
+        0,
+        0,
+        10000000
+      );
+
+      const traffic = getTrafficRps();
+
+      const upCost = upHourly * hours;
+      const outComputeCost = instances * outHourly * hours;
+      const outTotalCost = outComputeCost + loadBalancerCost;
+
+      const idealisedOutCapacity = instances * perInstanceCapacity;
+      const oneFailureCapacity =
+        Math.max(0, instances - 1) * perInstanceCapacity;
+
+      $("outInstancesOutput").textContent = String(instances);
+
+      $("upDiagram").textContent =
+`Users
+  |
+  v
+One bigger server
+  +-- ${upName}
+  +-- Application
+  |
+  v
+Database / storage
+
+One application server can still fail.`;
+
+      let instanceLines = "";
+
+      for (let i = 1; i <= instances; i += 1) {
+        instanceLines +=
+          "  +--> Application instance " + i + "\n";
+      }
+
+      $("outDiagram").textContent =
+`Users
+  |
+  v
+Load balancer
+  |
+${instanceLines}  |
+  v
+Shared database / storage
+
+Instances must be configured for shared state.`;
+
+      $("upCapacityResult").textContent =
+        formatNumber(upCapacity, 2) + " / sec";
+
+      $("outCapacityResult").textContent =
+        formatNumber(idealisedOutCapacity, 2) + " / sec";
+
+      $("upCostResult").textContent = money(upCost);
+      $("outCostResult").textContent = money(outTotalCost);
+
+      $("upTrafficAssessment").textContent =
+        assessmentText("Scale up", upCapacity, traffic);
+
+      $("outTrafficAssessment").textContent =
+        assessmentText("Scale out", idealisedOutCapacity, traffic);
+
+      if (instances === 1) {
+        $("failureAssessment").textContent =
+          "Failure illustration: with only one application instance, " +
+          "losing that instance leaves zero running application instances. " +
+          "A load balancer alone does not provide redundancy.";
+      } else {
+        $("failureAssessment").textContent =
+          "Failure illustration: if one of " +
+          instances +
+          " instances fails, the remaining " +
+          (instances - 1) +
+          " would have an idealised combined capacity of " +
+          formatNumber(oneFailureCapacity, 2) +
+          " requests/sec under the same simplified assumptions. " +
+          "This is not an availability guarantee.";
+      }
+    }
+
+    function updateArchitecture() {
+      const selected = $("architectureSelect").value;
+      const data = architectureData[selected];
+
+      $("architectureTitle").textContent = data.title;
+      $("architectureDiagram").textContent = data.diagram;
+      $("architectureDescription").textContent = data.description;
+
+      setList("architecturePros", data.pros);
+      setList("architectureCons", data.cons);
+    }
+
+    function updateCost() {
+      const hourly = numberValue("ec2Hourly", 0, 0, 100000);
+      const count = integerValue("ec2Count", 1, 1, 1000);
+      const hours = numberValue("ec2Hours", 0, 0, 744);
+
+      const extras =
+        numberValue("ebsCost", 0, 0, 10000000) +
+        numberValue("networkCost", 0, 0, 10000000) +
+        numberValue("backupCost", 0, 0, 10000000) +
+        numberValue("otherCost", 0, 0, 10000000);
+
+      const compute = hourly * count * hours;
+      const total = compute + extras;
+
+      $("computeCost").textContent = money(compute);
+      $("extrasCost").textContent = money(extras);
+      $("totalCost").textContent = money(total);
+
+      $("computeFormula").textContent =
+        "$" +
+        hourly +
+        "/hour × " +
+        count +
+        " instance(s) × " +
+        hours +
+        " hours";
+    }
+
+    function updateChecklist() {
+      const boxes = Array.from(
+        document.querySelectorAll("#checklist input[type='checkbox']")
+      );
+
+      const completed = boxes.filter((box) => box.checked).length;
+
+      $("checklistProgress").textContent =
+        "Completed: " + completed + " / " + boxes.length;
+    }
+
+    function setExample(type) {
+      if (type === "dashboard") {
+        $("registeredUsers").value = 1000;
+        $("concurrentUsers").value = 20;
+        $("requestInterval").value = 2;
+        $("responseTime").value = 0.5;
+        $("workload").value = "web";
+        $("architectureSelect").value = "compose";
+      } else if (type === "documents") {
+        $("registeredUsers").value = 500;
+        $("concurrentUsers").value = 20;
+        $("requestInterval").value = 10;
+        $("responseTime").value = 1;
+        $("workload").value = "heavy";
+        $("architectureSelect").value = "documents";
+      }
+
+      updateSimulator();
+      updateArchitecture();
+    }
+
+    function resetComparison() {
+      $("comparisonHours").value = 730;
+      $("upServerName").value = "4 vCPU / 8 GiB";
+      $("upHourly").value = 0.10;
+      $("upCapacity").value = 80;
+
+      $("outInstances").value = 3;
+      $("outHourly").value = 0.04;
+      $("outCapacity").value = 30;
+      $("loadBalancerCost").value = 20;
+
+      updateComparison();
+    }
+
+    const simulatorInputs = [
+      "registeredUsers",
+      "concurrentUsers",
+      "requestInterval",
+      "responseTime",
+      "workload"
+    ];
+
+    simulatorInputs.forEach((id) => {
+      $(id).addEventListener("input", updateSimulator);
+      $(id).addEventListener("change", updateSimulator);
+    });
+
+    const comparisonInputs = [
+      "comparisonHours",
+      "upServerName",
+      "upHourly",
+      "upCapacity",
+      "outInstances",
+      "outHourly",
+      "outCapacity",
+      "loadBalancerCost"
+    ];
+
+    comparisonInputs.forEach((id) => {
+      $(id).addEventListener("input", updateComparison);
+      $(id).addEventListener("change", updateComparison);
+    });
+
+    const costInputs = [
+      "ec2Hourly",
+      "ec2Count",
+      "ec2Hours",
+      "ebsCost",
+      "networkCost",
+      "backupCost",
+      "otherCost"
+    ];
+
+    costInputs.forEach((id) => {
+      $(id).addEventListener("input", updateCost);
+      $(id).addEventListener("change", updateCost);
+    });
+
+    $("instanceType").addEventListener("change", () => {
+      const selected = $("instanceType").value;
+
+      if (selected !== "custom") {
+        $("ec2Hourly").value = instancePrices[selected];
+      }
+
+      updateCost();
+    });
+
+    $("ec2Hourly").addEventListener("input", () => {
+      $("instanceType").value = "custom";
+    });
+
+    $("architectureSelect").addEventListener(
+      "change",
+      updateArchitecture
+    );
+
+    $("exampleDashboard").addEventListener("click", () => {
+      setExample("dashboard");
+    });
+
+    $("exampleDocuments").addEventListener("click", () => {
+      setExample("documents");
+    });
+
+    $("resetComparison").addEventListener("click", resetComparison);
+
+    document
+      .querySelectorAll("#checklist input[type='checkbox']")
+      .forEach((box) => {
+        box.addEventListener("change", updateChecklist);
+      });
+
+    updateSimulator();
+    updateArchitecture();
+    updateCost();
+    updateChecklist();
+  </script>
+
+
+</body></html>
